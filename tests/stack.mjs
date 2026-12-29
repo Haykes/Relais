@@ -114,18 +114,25 @@ test('Relais on an isolated Docker stack', async (t) => {
     assert.deepEqual([committed, end, lag], [nextOffset, endOffset, endOffset - nextOffset], position);
   }
 
-  async function api(route, input, expected = 200) {
+  async function request(route, input) {
     const response = await fetch('http://127.0.0.1:' + port + '/api/' + route, {
       method: input === undefined ? 'GET' : 'POST',
       body: input === undefined ? undefined : JSON.stringify(input),
-      headers: { 'X-Relais': '1', 'Content-Type': 'application/json' },
+      // Compose blocks the event loop long enough for Apache to close an idle socket.
+      // Start each request on a fresh connection so a POST never needs a transport retry.
+      headers: { 'X-Relais': '1', 'Content-Type': 'application/json', Connection: 'close' },
       signal: AbortSignal.timeout(15000),
       redirect: 'error',
     });
-    const data = await response.json();
-    assert.equal(response.status, expected, route + ' — ' + JSON.stringify(data).slice(0, 400));
-    return data;
+    return { status: response.status, body: await response.json() };
   }
+
+  async function api(route, input, expected = 200) {
+    const { status, body } = await request(route, input);
+    assert.equal(status, expected, route + ' — ' + JSON.stringify(body).slice(0, 400));
+    return body;
+  }
+
   const overview = () => api('overview');
   const batch = (product, basis) => ({
     key: randomUUID(),
@@ -231,15 +238,7 @@ test('Relais on an isolated Docker stack', async (t) => {
       assert.deepEqual((await overview()).items[0].diff, ['stock']);
       await api('batches', batch(product, [{ version, stock: 10 }]), 409);
       const competing = await Promise.all(
-        [1, 2].map(async () => {
-          const response = await fetch('http://127.0.0.1:' + port + '/api/batches', {
-            method: 'POST',
-            headers: { 'X-Relais': '1', 'Content-Type': 'application/json' },
-            body: JSON.stringify(batch(product, [{ version, stock: 0 }])),
-            signal: AbortSignal.timeout(15000),
-          });
-          return { status: response.status, body: await response.json() };
-        }),
+        [1, 2].map(() => request('batches', batch(product, [{ version, stock: 0 }]))),
       );
       assert.deepEqual(competing.map((r) => r.status).sort(), [200, 409]);
       const updated = await ready(competing.find((r) => r.status === 200).body.batch);
