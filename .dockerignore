@@ -1,0 +1,11 @@
+var/
+vendor/
+.git/
+.env*
+.phpunit*
+*.log
+*.zip
+node_modules/
+tools/architecture/
+docs/
+.github/

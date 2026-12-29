@@ -1,0 +1,5 @@
+{
+    "require": {
+        "php-code-archeology/php-code-archeology": "^2.2"
+    }
+}

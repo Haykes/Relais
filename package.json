@@ -1,0 +1,20 @@
+{
+  "name": "relais",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "scripts": {
+    "verify": "npm run format:check && npm test && npm run test:stack",
+    "test": "node --test tests/grid/*.test.mjs",
+    "test:http": "node --test tests/integration.mjs",
+    "test:stack": "node --test tests/stack.mjs",
+    "check": "npm run format:check && npm test && npm run test:http",
+    "format": "prettier --write \"public/assets/*.{js,css}\" \"tests/**/*.mjs\"",
+    "format:check": "prettier --check \"public/assets/*.{js,css}\" \"tests/**/*.mjs\""
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}

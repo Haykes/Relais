@@ -1,0 +1,124 @@
+name: relais
+x-php: &php
+  image: ${RELAIS_IMAGE:-relais-app:local}
+  pull_policy: never
+  init: true
+  restart: on-failure:3
+  networks: [private]
+  user: www-data
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: relais
+      POSTGRES_USER: relais
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - pg:/var/lib/postgresql/data
+    networks: [private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U relais -d relais -h localhost"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Apply schema changes to existing volumes as well. If the transaction rolls back, keep clients
+  # from starting against a partial schema.
+  schema:
+    image: postgres:17-alpine
+    command: ["psql", "-h", "db", "-U", "relais", "-d", "relais", "-v", "ON_ERROR_STOP=1", "-1", "-f", "/schema.sql"]
+    volumes: [./docker/schema.sql:/schema.sql:ro]
+    networks: [private]
+    depends_on:
+      db: {condition: service_healthy}
+
+  kafka:
+    image: apache/kafka:4.1.1
+    environment:
+      CLUSTER_ID: RkVMMVFVRU5DRURFTU8xMg
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "100"
+      KAFKA_GROUP_MIN_SESSION_TIMEOUT_MS: "3000"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: "1"
+      KAFKA_LOG_RETENTION_HOURS: "24"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xmx480m -Xms192m"
+    networks: [private]
+    volumes: [kafka-data:/var/lib/kafka/data]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list > /dev/null"]
+      start_period: 12s
+      interval: 30s
+      timeout: 12s
+      retries: 6
+
+  erp:
+    <<: *php
+    command: ["php", "-S", "0.0.0.0:8090", "bin/erp.php"]
+    volumes: [catalogue:/app/var/erp]
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8090/health') === false ? 1 : 0);"]
+      interval: 8s
+      timeout: 3s
+      retries: 10
+
+  web:
+    <<: *php
+    build: .
+    user: root
+    ports:
+      - "127.0.0.1:${RELAIS_PORT:-8765}:80"
+    networks: [private, local]
+    volumes: [lab:/app/var/beforeack]
+    depends_on:
+      schema: {condition: service_completed_successfully}
+      erp: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost/api/health') === false ? 1 : 0);"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+
+  publisher:
+    <<: *php
+    stop_grace_period: 20s
+    command: ["php", "bin/console", "relais:publish"]
+    depends_on:
+      schema: {condition: service_completed_successfully}
+      kafka: {condition: service_healthy}
+
+  worker:
+    <<: *php
+    stop_grace_period: 20s
+    command: ["php", "bin/console", "messenger:consume", "catalogue", "--sleep=0.1", "--no-interaction"]
+    depends_on:
+      schema: {condition: service_completed_successfully}
+      kafka: {condition: service_healthy}
+      erp: {condition: service_healthy}
+
+  beforeack:
+    <<: *php
+    command: ["php", "bin/lab.php"]
+    volumes: [lab:/app/var/beforeack]
+    depends_on:
+      kafka: {condition: service_healthy}
+
+networks:
+  private: {internal: true}
+  local: {}
+volumes:
+  pg: {}
+  catalogue: {}
+  lab: {}
+  kafka-data: {}

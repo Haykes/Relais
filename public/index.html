@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Relais • Atelier d’import</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/app.css">
+  <link rel="stylesheet" href="/assets/grid.css">
+  <link rel="stylesheet" href="/assets/erp.css">
+  <link rel="stylesheet" href="/assets/lab.css">
+  <link rel="stylesheet" href="/assets/studio.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="brand" href="#import"><img alt="" src="/assets/logo.svg" width="34" height="34">Relais</a>
+      <nav aria-label="Espaces">
+        <a href="#import" data-view="import"><i data-icon="sheet"></i>Importer</a>
+        <a href="#erp" data-view="erp"><i data-icon="database"></i>Catalogue ERP</a>
+        <a href="#beforeack" data-view="beforeack"><i data-icon="flask"></i>BeforeAck</a>
+      </nav>
+      <div class="head-tools"><span id="status">Connexion…</span><button class="tool" id="help" aria-label="Guide d’utilisation" title="Guide et raccourcis"><i data-icon="help"></i></button></div>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <section id="workspace">
+      <div class="page-top">
+        <div><h1>Atelier d’import</h1><p class="sub">Ouvrez un fichier Excel ou CSV, puis corrigez les lignes signalées.</p></div>
+        <div class="actions">
+          <button class="btn" id="export"><i data-icon="download"></i>Exporter</button>
+          <button class="btn primary" id="upload"><i data-icon="upload"></i>Importer un fichier</button>
+        </div>
+      </div>
+      <div class="card sheet-card">
+        <div class="sheet-head">
+          <div class="identity"><div class="tile"><i data-icon="file"></i></div><div class="title-col">
+            <div class="file-line"><button id="title" title="Renommer le tableau"></button><span id="demo" class="demo">Exemple</span></div>
+            <div class="save-line"><span id="dimensions"></span><span id="saved"></span></div>
+          </div></div>
+          <div class="actions">
+            <select id="sheets" aria-label="Feuille du classeur" hidden></select>
+            <button id="map" class="btn"><i data-icon="link"></i>Associer les colonnes</button>
+            <button id="sync" class="btn deep">Envoyer à l’ERP<i data-icon="arrow"></i></button>
+          </div>
+        </div>
+        <div id="notice" hidden></div>
+        <div class="bar">
+          <div class="filters" role="group" aria-label="Filtrer les lignes">
+            <button data-filter="all" aria-pressed="true"><i data-icon="sheet"></i>Toutes <span></span></button>
+            <button data-filter="valid"><i data-icon="valid"></i>Prêtes <span></span></button>
+            <button data-filter="invalid"><i data-icon="warn"></i>À corriger <span></span></button>
+          </div>
+          <div class="buttons">
+            <label class="find"><i data-icon="search"></i><input id="search" type="search" aria-label="Rechercher dans le tableau" placeholder="Rechercher…"></label>
+            <button id="undo" class="tool" title="Annuler (Ctrl+Z)" aria-label="Annuler"><i data-icon="undo"></i></button>
+            <button id="redo" class="tool" title="Rétablir (Ctrl+Y)" aria-label="Rétablir"><i data-icon="redo"></i></button>
+            <span class="sep"></span>
+            <button id="add" class="btn small" title="Ajouter une ligne" aria-label="Ajouter une ligne"><i data-icon="plus"></i>Ajouter une ligne</button>
+            <button id="options" class="tool" title="Plus d’actions" aria-label="Plus d’actions"><i data-icon="more"></i></button>
+          </div>
+        </div>
+        <div id="selection" hidden></div>
+        <div id="grid"></div>
+        <div id="empty" hidden></div>
+        <div class="sheet-foot">
+          <div class="tip"><i data-icon="edit"></i>Double-clic pour modifier <span>·</span> Ctrl + V pour coller</div>
+          <div class="pages"><span id="range"></span><select id="limit" aria-label="Lignes par page"><option value="10">10 lignes</option><option value="25">25 lignes</option><option value="50">50 lignes</option></select>
+            <button id="previous" class="tool" aria-label="Page précédente"><i data-icon="left"></i></button>
+            <button id="next" class="tool" aria-label="Page suivante"><i data-icon="right"></i></button>
+          </div>
+        </div>
+      </div>
+      <div class="privacy"><i data-icon="lock"></i>Les données restent sur ce PC.</div>
+    </section>
+    <section id="other" hidden></section>
+  </main>
+  <dialog id="modal"></dialog>
+  <div role="status" id="toast" hidden></div>
+  <div id="drop" hidden><div><i data-icon="upload"></i>Déposez un fichier Excel ou CSV</div></div>
+  <noscript>Activez JavaScript dans votre navigateur pour utiliser le tableau.</noscript>
+</body>
+</html>
